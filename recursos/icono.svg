@@ -1,0 +1,8 @@
+<!-- Ícono de Quincy: misma composición que ProDo (marco redondeado blanco + punto de acento), con una Q de moneda -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#136f52"/>
+  <rect x="338" y="338" width="348" height="348" rx="80" fill="none" stroke="#ffffff" stroke-width="44"/>
+  <circle cx="512" cy="500" r="96" fill="none" stroke="#ffffff" stroke-width="44"/>
+  <path d="M540 528 L604 600" stroke="#ffffff" stroke-width="44" stroke-linecap="round"/>
+  <circle cx="676" cy="348" r="42" fill="#d4f25a"/>
+</svg>

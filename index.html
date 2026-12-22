@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f6f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Quincy">
@@ -14,25 +14,38 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <script>
-    // Aplica el tema antes de pintar para evitar parpadeo
-    (function () {
-      var t = null;
-      try { t = localStorage.getItem("theme"); } catch (e) {}
-      if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      document.documentElement.dataset.theme = t;
-    })();
+    // Aplica la apariencia guardada antes de pintar (sin parpadeo). Misma lógica que apariencia.js y que ProDo.
+    (function () { try {
+      var L = localStorage, h = document.documentElement;
+      var O = ["oscuro", "grafito", "bosque", "amoled", "contraste-oscuro"];
+      var T = ["claro", "papel", "sepia", "contraste-claro"].concat(O);
+      var t = L.getItem("quincy-tema");
+      if (!t) { var v = L.getItem("theme"); t = v === "dark" ? "oscuro" : v === "light" ? "claro" : "sistema"; }
+      if (t === "sistema") {
+        var d = matchMedia("(prefers-color-scheme: dark)").matches;
+        t = L.getItem(d ? "quincy-tema-oscuro" : "quincy-tema-claro") || (d ? "oscuro" : "claro");
+        if ((O.indexOf(t) >= 0) !== d) t = d ? "oscuro" : "claro";
+      }
+      if (T.indexOf(t) < 0) t = "claro";
+      h.setAttribute("data-tema", t); if (O.indexOf(t) >= 0) h.classList.add("dark");
+      var a = L.getItem("quincy-acento"); if (a && a !== "botella") h.setAttribute("data-acento", a);
+      var x = L.getItem("quincy-texto"); if (x && x !== "normal") h.setAttribute("data-texto", x);
+      var n = L.getItem("quincy-densidad"); if (n && n !== "comoda") h.setAttribute("data-densidad", n);
+      if (L.getItem("quincy-movimiento") === "reducir") h.setAttribute("data-movimiento", "reducido");
+      var f = L.getItem("quincy-fuente"); if (f && f !== "inter") h.setAttribute("data-fuente", f);
+      if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) h.classList.add("apk");
+    } catch (e) {} })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
   <header class="topbar">
-    <h1 class="brand">Quincy</h1>
+    <h1 class="brand"><span class="brand-mark" aria-hidden="true">Q</span>Quincy</h1>
     <span id="syncState" class="sync hidden" role="status" aria-live="polite"></span>
-    <button id="installBtn" class="icon-btn hidden" type="button" aria-label="Instalar app" title="Instalar app">⬇️</button>
-    <button id="userBtn" class="icon-btn hidden" type="button" aria-label="Mi cuenta" title="Mi cuenta">👤</button>
-    <button id="themeToggle" class="icon-btn" type="button" aria-label="Cambiar tema" title="Modo oscuro">
-      <span class="sun">☀️</span><span class="moon">🌙</span>
-    </button>
+    <button id="installBtn" class="icon-btn hidden" type="button" aria-label="Instalar app" title="Instalar app" data-ic="download"></button>
+    <button id="aparienciaBtn" class="icon-btn" type="button" aria-label="Apariencia" title="Apariencia" data-ic="palette"></button>
+    <button id="userBtn" class="icon-btn hidden" type="button" aria-label="Mi cuenta" title="Mi cuenta" data-ic="circle-user"></button>
   </header>
 
   <!-- ===== Mensaje de configuración / error ===== -->
@@ -56,6 +69,10 @@
       <button class="btn primary" id="loginSubmit">Entrar</button>
       <button type="button" class="btn ghost" id="loginSwitch">Crear cuenta nueva</button>
     </form>
+    <a class="descarga-apk solo-web" href="https://github.com/JPAGEPROJECTS/PersonalBudget/releases/latest/download/Quincy.apk" rel="noopener">
+      <span class="opt-ic" data-ic="download"></span>
+      <span class="opt-txt"><b>Descargar app para Android</b><span class="muted small">APK · funciona sin conexión</span></span>
+    </a>
   </main>
 
   <!-- ===== App ===== -->
@@ -65,11 +82,12 @@
     <section id="tab-periodo" class="tab">
       <div class="period-bar">
         <select id="periodSelect" aria-label="Quincena"></select>
-        <button id="periodMenuBtn" class="icon-btn" type="button" aria-label="Opciones de quincena">⋯</button>
+        <button id="periodMenuBtn" class="icon-btn bordered" type="button" aria-label="Opciones de quincena" data-ic="ellipsis"></button>
       </div>
 
       <div id="emptyPeriods" class="card empty hidden">
-        <p>Aún no tienes quincenas.</p>
+        <span class="empty-ic" data-ic="calendar-days:24"></span>
+        <p>Aún no tienes quincenas. Crea la primera y copia tus gastos fijos de una vez.</p>
         <button class="btn primary" type="button" data-action="new-period">Crear primera quincena</button>
       </div>
 
@@ -108,17 +126,17 @@
             <div class="period-topes panel">
               <div class="list-head section-gap">
                 <h2>Topes</h2>
-                <button id="addTopeBtn" class="chip" type="button">+ Tope</button>
+                <button id="addTopeBtn" class="chip" type="button" data-ic="plus:16">Tope</button>
               </div>
               <ul id="topeList" class="list"></ul>
               <p id="noTopes" class="muted small">Ponle un límite a lo que gastas sin planear y mira cuánto te queda.
-                <button id="topeInvite" class="btn sm" type="button">🎮 Ponle un tope a tu ocio</button></p>
+                <button id="topeInvite" class="btn sm" type="button" data-ic="gamepad-2:16">Ponle un tope a tu ocio</button></p>
             </div>
 
             <div class="period-ingresos panel">
               <div class="list-head section-gap">
                 <h2>Ingresos extra</h2>
-                <button id="addIngresoBtn" class="chip" type="button">+ Agregar</button>
+                <button id="addIngresoBtn" class="chip" type="button" data-ic="plus:16">Agregar</button>
               </div>
               <ul id="ingresoList" class="list"></ul>
               <p id="noIngresos" class="muted small">Bonos, ventas u otros ingresos de esta quincena.</p>
@@ -130,11 +148,11 @@
               <h2>Gastos</h2>
               <span class="head-right">
                 <button id="hidePaidBtn" class="chip" type="button" aria-pressed="false">Ocultar pagados</button>
-                <button id="addGastoBtn" class="chip desk-only" type="button">+ Agregar</button>
+                <button id="addGastoBtn" class="chip desk-only" type="button" data-ic="plus:16">Agregar</button>
               </span>
             </div>
             <ul id="gastoList" class="list"></ul>
-            <p id="noGastos" class="muted center hidden">Sin gastos. Toca <b>+</b> para agregar.</p>
+            <p id="noGastos" class="muted center hidden">Sin gastos. Toca <b>Agregar</b> para anotar el primero.</p>
           </div>
         </div>
       </div>
@@ -148,17 +166,17 @@
       </div>
       <div id="deudaSummary" class="stats"></div>
       <div id="deudaList"></div>
-      <p id="noDeudas" class="muted center hidden">No tienes deudas registradas. Toca <b>+</b> para agregar una.</p>
+      <p id="noDeudas" class="muted center hidden">No tienes deudas registradas. Toca <b>Agregar</b> para anotar una.</p>
 
       <div class="list-head section-gap">
         <h2>Te deben</h2>
-        <span class="head-right"><span id="prestamoTotal" class="muted"></span><button id="addPrestamoBtn" class="chip" type="button">+ Agregar</button></span>
+        <span class="head-right"><span id="prestamoTotal" class="muted"></span><button id="addPrestamoBtn" class="chip" type="button" data-ic="plus:16">Agregar</button></span>
       </div>
       <div id="prestamoList"></div>
       <p id="noPrestamos" class="muted small">Dinero que prestaste. Puedes vincular un gasto ("le presté") o un ingreso extra ("me devolvió").</p>
 
       <div id="simCard" class="card sim hidden">
-        <h2>🧮 Plan para salir de deudas</h2>
+        <h2><span data-ic="calculator"></span> Plan para salir de deudas</h2>
         <label>Pago total a deudas por quincena
           <input id="simPago" type="text" inputmode="decimal" autocomplete="off">
         </label>
@@ -176,6 +194,7 @@
       <div id="fondoCard" class="card fondo hidden"></div>
       <div id="metaList"></div>
       <div id="noMetas" class="card empty hidden">
+        <span class="empty-ic" data-ic="piggy-bank:24"></span>
         <p>Crea una meta, como un <b>fondo de emergencia</b>.<br>
         <span class="muted small">Para aportar, agrega un gasto en la quincena y vincúlalo a la meta; cuenta cuando lo marcas como pagado.</span></p>
         <button class="btn primary" type="button" data-action="new-meta">Crear meta</button>
@@ -228,14 +247,14 @@
       <ul id="historyList" class="list"></ul>
     </section>
 
-    <button id="fab" class="fab" type="button" aria-label="Agregar">+</button>
+    <button id="fab" class="fab" type="button" aria-label="Agregar" data-ic="plus:24"></button>
   </main>
 
   <nav id="bottomNav" class="bottom-nav hidden">
-    <button type="button" data-tab="periodo" class="active"><span>🗓️</span>Quincena</button>
-    <button type="button" data-tab="deudas"><span>💳</span>Deudas</button>
-    <button type="button" data-tab="ahorro"><span>🐷</span>Ahorro</button>
-    <button type="button" data-tab="reportes"><span>📊</span>Reportes</button>
+    <button type="button" data-tab="periodo" class="active"><span data-ic="calendar-days"></span>Quincena</button>
+    <button type="button" data-tab="deudas"><span data-ic="credit-card"></span>Deudas</button>
+    <button type="button" data-tab="ahorro"><span data-ic="piggy-bank"></span>Ahorro</button>
+    <button type="button" data-tab="reportes"><span data-ic="chart-column"></span>Reportes</button>
   </nav>
 
   <div id="tooltip" class="tooltip hidden" role="tooltip"></div>
@@ -254,8 +273,8 @@
       <label>Repetir en quincenas nuevas
         <select name="repetir">
           <option value="no">No (solo esta quincena)</option>
-          <option value="quincenal">📌 Cada quincena</option>
-          <option value="mensual">📅 Cada mes, en esta misma quincena</option>
+          <option value="quincenal">Cada quincena (fijo)</option>
+          <option value="mensual">Cada mes, en esta misma quincena</option>
         </select>
       </label>
       <label class="check"><input type="checkbox" name="pagado"> Pagado</label>
@@ -371,7 +390,7 @@
         <label>Rendimiento % mensual<input name="rendimiento_pct" type="text" inputmode="decimal" autocomplete="off" placeholder="Opcional"></label>
       </div>
       <label>Lograrla para (opcional)<input name="fecha_meta" type="date"></label>
-      <p class="muted small hidden" id="metaObjHint">🛍️ El objetivo se calcula con tu lista de compras: es lo que falta comprar.</p>
+      <p class="muted small hidden" id="metaObjHint">El objetivo se calcula con tu lista de compras: es lo que falta comprar.</p>
       <p class="muted small">El aporte se agrega como gasto en cada quincena nueva (vinculado a la meta; solo en la del 15 o la del 30 si aportas una vez al mes). Cuenta como ahorro cuando lo marcas pagado.</p>
       <div class="actions">
         <button type="button" class="btn danger hidden" id="metaDelete">Eliminar</button>
@@ -456,21 +475,69 @@
 
   <div id="userMenu" class="menu hidden" role="menu">
     <p id="userName" class="menu-head muted small"></p>
-    <button type="button" data-action="change-pass" role="menuitem">🔑 Cambiar contraseña</button>
-    <button type="button" data-action="logout" role="menuitem">🚪 Cerrar sesión</button>
+    <button type="button" data-action="apariencia" role="menuitem" data-ic="palette">Apariencia</button>
+    <a class="solo-web" href="https://github.com/JPAGEPROJECTS/PersonalBudget/releases/latest/download/Quincy.apk" role="menuitem" rel="noopener" data-ic="download">Descargar app para Android</a>
+    <button type="button" data-action="change-pass" role="menuitem" data-ic="key-round">Cambiar contraseña</button>
+    <button type="button" data-action="logout" role="menuitem" data-ic="log-out">Cerrar sesión</button>
   </div>
 
   <div id="menuSheet" class="menu hidden" role="menu">
-    <button type="button" data-action="new-period" role="menuitem">➕ Nueva quincena</button>
-    <button type="button" data-action="edit-period" role="menuitem">✏️ Editar quincena</button>
-    <button type="button" data-action="mark-all" role="menuitem">✅ Marcar todo pagado</button>
+    <button type="button" data-action="new-period" role="menuitem" data-ic="plus">Nueva quincena</button>
+    <button type="button" data-action="edit-period" role="menuitem" data-ic="pencil">Editar quincena</button>
+    <button type="button" data-action="mark-all" role="menuitem" data-ic="check-check">Marcar todo pagado</button>
   </div>
+
+  <dialog id="aparienciaDialog" class="sheet" aria-labelledby="apTitulo">
+    <div class="ap">
+      <div class="ap-head">
+        <h3 id="apTitulo">Apariencia</h3>
+        <form method="dialog"><button class="icon-btn" aria-label="Cerrar" data-ic="x"></button></form>
+      </div>
+      <section class="ap-sec">
+        <span class="label">Tema</span>
+        <button type="button" id="apSistema" class="opt opt-sistema" aria-pressed="false">
+          <span class="opt-ic" data-ic="monitor"></span>
+          <span class="opt-txt"><b>Igual que el sistema</b><span class="muted small" id="apSistemaTxt"></span></span>
+        </button>
+        <p class="ap-sub">Claros</p>
+        <div class="ap-grid" id="apTemasClaros"></div>
+        <p class="ap-sub">Oscuros</p>
+        <div class="ap-grid" id="apTemasOscuros"></div>
+      </section>
+      <section class="ap-sec">
+        <span class="label">Color de acento</span>
+        <div class="swatches" id="apAcentos"></div>
+      </section>
+      <section class="ap-sec">
+        <span class="label">Tamaño del texto</span>
+        <div class="seg full" id="apTexto" role="group" aria-label="Tamaño del texto"></div>
+      </section>
+      <section class="ap-sec">
+        <span class="label">Densidad de las listas</span>
+        <div class="seg full" id="apDensidad" role="group" aria-label="Densidad"></div>
+      </section>
+      <section class="ap-sec">
+        <span class="label">Tipografía</span>
+        <div class="ap-grid" id="apFuentes"></div>
+      </section>
+      <section class="ap-sec">
+        <label class="switch">Reducir animaciones<input type="checkbox" id="apMovimiento"></label>
+      </section>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="apRestablecer" data-ic="rotate-ccw:16">Restablecer</button>
+        <span class="spacer"></span>
+        <form method="dialog"><button class="btn primary">Listo</button></form>
+      </div>
+    </div>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="loader" class="loader hidden"><div></div></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="vendor/supabase.js?v=2.120.0"></script>
+  <script src="iconos.js?v=18"></script>
+  <script src="apariencia.js?v=18"></script>
+  <script src="config.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

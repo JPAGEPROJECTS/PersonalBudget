@@ -9,6 +9,10 @@
   const fmt0 = (n) => (n < 0 ? "-$" : "$") + Math.round(Math.abs(n || 0)).toLocaleString("en-US");
   const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
   const sum = (arr, f = (x) => x) => arr.reduce((s, x) => s + (+f(x) || 0), 0);
+  // Iconos Lucide en línea (iconos.js). ok/alerta: marca de "bien" o "ojo" dentro de un texto
+  const ic = (n, t = 16, c) => (window.ic ? window.ic(n, t, c) : "");
+  const icOk = () => ic("circle-check", 14, "pos");
+  const icOjo = () => ic("triangle-alert", 14, "warn");
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -77,15 +81,14 @@
     finally { if (--pending === 0) $("#loader").classList.add("hidden"); }
   }
 
-  $("#themeToggle").addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    store.set("theme", next);
-    window.dispatchEvent(new Event("themechange"));   // las gráficas leen los colores al dibujarse
-  });
+  // Apariencia (apariencia.js): temas, acento, texto… iguales a los de ProDo
+  $("#aparienciaBtn").addEventListener("click", () => window.abrirApariencia?.());
 
   // ---------- PWA ----------
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  // En el APK (Capacitor) los archivos ya están en el equipo: no hace falta el service worker
+  const esApk = !!window.Capacitor?.isNativePlatform?.();
+  if (esApk) document.documentElement.classList.add("apk");
+  if (!esApk && "serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW", e));
   }
   let installEvt = null;
@@ -267,11 +270,12 @@
   }
 
   // ---------- Categorías ----------
+  // [clave, icono Lucide (iconos.js), nombre]
   const CATS = [
-    ["vivienda", "🏠", "Vivienda"], ["servicios", "💡", "Servicios"], ["comida", "🛒", "Comida"],
-    ["transporte", "🚗", "Transporte"], ["deudas", "💳", "Deudas"], ["salud", "🩺", "Salud"],
-    ["educacion", "🎓", "Educación"], ["personal", "👕", "Personal"], ["ocio", "🎮", "Ocio"],
-    ["familia", "👪", "Familia"], ["ahorro", "🐷", "Ahorro"], ["otros", "📦", "Otros"],
+    ["vivienda", "house", "Vivienda"], ["servicios", "lightbulb", "Servicios"], ["comida", "shopping-cart", "Comida"],
+    ["transporte", "car", "Transporte"], ["deudas", "credit-card", "Deudas"], ["salud", "stethoscope", "Salud"],
+    ["educacion", "graduation-cap", "Educación"], ["personal", "shirt", "Personal"], ["ocio", "gamepad-2", "Ocio"],
+    ["familia", "users", "Familia"], ["ahorro", "piggy-bank", "Ahorro"], ["otros", "package", "Otros"],
   ];
   const catInfo = (k) => CATS.find((c) => c[0] === k);
   const CAT_GUESS = [
@@ -384,7 +388,7 @@
     let txt = "";
     if (off) txt = n ? `Sin conexión · ${n} sin guardar` : "Sin conexión";
     else if (n) txt = flushing ? "Guardando…" : `${n} sin guardar`;
-    el.textContent = txt;
+    el.innerHTML = txt ? ic(off ? "wifi-off" : flushing ? "refresh-cw" : "cloud-upload", 14) + esc(txt) : "";
     el.classList.toggle("hidden", !txt);
     el.classList.toggle("off", off);
   }
@@ -498,17 +502,17 @@
     });
     S.deudas.forEach((d) => {
       const pi = deudaPagoInfo(d);
-      if (pi?.alert) items.push({ cls: pi.n <= 1 ? "neg" : "warn", html: `💳 <b>${esc(d.nombre)}</b>: ${pi.txt} (día ${d.dia_pago})${d.pago_minimo ? ` · mínimo ${fmt(+d.pago_minimo)}` : ""}` });
+      if (pi?.alert) items.push({ cls: pi.n <= 1 ? "neg" : "warn", icon: "credit-card", html: `<b>${esc(d.nombre)}</b>: ${pi.txt} (día ${d.dia_pago})${d.pago_minimo ? ` · mínimo ${fmt(+d.pago_minimo)}` : ""}` });
     });
     // Préstamos (solo en la quincena más reciente): fecha acordada cerca o vencida, o 30+ días sin abonar
     if (p.id === S.periodos[0]?.id) S.prestamos.forEach((pr) => {
       const i = prestamoInfo(pr);
       if (i.saldo <= 0) return;
-      const quien = `🤝 <b>${esc(pr.nombre)}</b> te debe ${fmt(i.saldo)}`;
+      const quien = `<b>${esc(pr.nombre)}</b> te debe ${fmt(i.saldo)}`;
       if (i.vence != null && i.vence <= 3) {
-        items.push({ cls: i.vence < 0 ? "neg" : "warn", icon: "⏰", html: `${quien}: ${i.vence < 0 ? `debía pagarte hace ${-i.vence} día${i.vence === -1 ? "" : "s"} (${longDate(pr.fecha_pago)})` : `debe pagarte ${enDias(i.vence)}`}` });
+        items.push({ cls: i.vence < 0 ? "neg" : "warn", icon: "alarm-clock", html: `${quien}: ${i.vence < 0 ? `debía pagarte hace ${-i.vence} día${i.vence === -1 ? "" : "s"} (${longDate(pr.fecha_pago)})` : `debe pagarte ${enDias(i.vence)}`}` });
       } else if (i.sinAbonar >= 30) {
-        items.push({ cls: "info", icon: "⏳", html: `${quien} · ${i.sinAbonar} días sin abonar` });
+        items.push({ cls: "info", icon: "hourglass", html: `${quien} · ${i.sinAbonar} días sin abonar` });
       }
     });
     // Metas: solo en la quincena más reciente, si lo planeado no alcanza el ritmo necesario
@@ -526,9 +530,9 @@
       if (meta <= 0 || planeado >= meta - 0.5) return;
       const add = round2(Math.min(meta - planeado, falta));
       items.push({
-        cls: "info", icon: "🐷",
+        cls: "info", icon: "piggy-bank",
         html: `<b>${esc(m.nombre)}</b>: ${nec != null ? `para llegar al ${longDate(m.fecha_meta)} necesitas ${fmt(meta)} ${cadaTxt(pat)}` : `tu aporte es de ${fmt(meta)}`}; ${planeado ? `tienes ${fmt(planeado)} planeado` : "no hay aporte en esta quincena"}.`,
-        btn: `<button class="btn sm" type="button" data-action="add-aporte" data-meta="${m.id}" data-monto="${add}">+ ${fmt(add)}</button>`,
+        btn: `<button class="btn sm" type="button" data-action="add-aporte" data-meta="${m.id}" data-monto="${add}">${ic("plus", 16)}${fmt(add)}</button>`,
       });
     });
     // Topes: solo de la quincena en curso, aunque se esté viendo otra (al tocarlos se pasa a ella); el rojo primero
@@ -549,7 +553,7 @@
     }
     const box = $("#alerts");
     box.classList.toggle("hidden", !items.length);
-    box.innerHTML = items.map((a) => `<div class="alert ${a.cls}${a.act ? " clickable" : ""}"${a.act ? ` data-action="${a.act}" role="button" tabindex="0"` : ""}><span aria-hidden="true">${a.icon ?? "⚠️"}</span><span class="alert-txt">${a.html}</span>${a.btn ?? ""}</div>`).join("");
+    box.innerHTML = items.map((a) => `<div class="alert ${a.cls}${a.act ? " clickable" : ""}"${a.act ? ` data-action="${a.act}" role="button" tabindex="0"` : ""}>${ic(a.icon ?? "triangle-alert", 18)}<span class="alert-txt">${a.html}</span>${a.btn ?? ""}</div>`).join("");
   }
 
   function renderPeriodo() {
@@ -569,7 +573,7 @@
     $("#paidCount").textContent = `${r.nPagados} de ${r.gs.length} pagados`;
     // Con topes, "si pagas todo" aparta lo que aún puedes gastar en ellos, y el desglose lo explica
     $("#afterAll").textContent = r.reservaTopes > 0 ? `Si pagas todo y gastas tus topes: ${fmt(r.finalBalance)}`
-      : r.pendiente > 0 ? `Si pagas todo: ${fmt(r.finalBalance)}` : "Todo pagado ✓";
+      : r.pendiente > 0 ? `Si pagas todo: ${fmt(r.finalBalance)}` : "Todo pagado";
     $("#afterAllDetalle").classList.toggle("hidden", !(r.reservaTopes > 0));
     $("#afterAllDetalle").textContent = `${fmt(r.sinTopes)} − ${fmt(r.reservaTopes)} apartados para topes`;
     renderTopes(p, r.topes);
@@ -591,24 +595,24 @@
       const bits = [
         g.pagado ? "Pagado" : "Pendiente",
         v && `<span class="${v.cls}">${v.txt}</span>`,
-        g.fijo && (g.frecuencia === "mensual" ? `<span title="Se repite cada mes">📅 mensual</span>` : `<span title="Se repite cada quincena">📌 fijo</span>`),
+        g.fijo && (g.frecuencia === "mensual" ? `<span title="Se repite cada mes">${ic("calendar", 12)} mensual</span>` : `<span title="Se repite cada quincena">${ic("pin", 12)} fijo</span>`),
         deuda && `<span class="badge">Abono ${esc(deuda.nombre)}</span>`,
         meta && `<span class="badge">Ahorro ${esc(meta.nombre)}</span>`,
         prest && `<span class="badge">Préstamo a ${esc(prest.nombre)}</span>`,
       ].filter(Boolean);
       return `
       <li class="item ${g.pagado ? "paid" : ""}" data-id="${g.id}">
-        <button class="toggle" type="button" data-act="toggle" aria-label="${g.pagado ? "Marcar como no pagado" : "Marcar como pagado"}">✓</button>
+        <button class="toggle" type="button" data-act="toggle" aria-label="${g.pagado ? "Marcar como no pagado" : "Marcar como pagado"}">${ic("check", 16)}</button>
         <div class="body" data-act="edit">
-          <div class="desc">${cat ? `<span class="cat" title="${cat[2]}">${cat[1]}</span> ` : ""}${esc(g.descripcion)}</div>
+          <div class="desc">${cat ? `<span class="cat" title="${cat[2]}">${ic(cat[1], 15)}</span>` : ""}${esc(g.descripcion)}</div>
           <div class="meta">${bits.join(" · ")}</div>
         </div>
         <span class="amt" data-act="edit">${fmt(+g.monto)}</span>
       </li>`;
     }).join("");
     $("#noGastos").classList.toggle("hidden", lista.length > 0);
-    if (!lista.length && r.gs.length) $("#noGastos").textContent = "Todo pagado 🎉";
-    else $("#noGastos").innerHTML = "Sin gastos. Toca <b>+</b> para agregar.";
+    if (!lista.length && r.gs.length) $("#noGastos").innerHTML = `${ic("circle-check", 18, "pos")} Todo pagado. Buen trabajo.`;
+    else $("#noGastos").innerHTML = "Sin gastos. Toca <b>Agregar</b> para anotar el primero.";
 
     const ings = ingresosDe(p.id);
     $("#ingresoList").innerHTML = ings.map((i) => `
@@ -633,11 +637,11 @@
       return `
       <li class="item tope" data-cat="${t.cat}">
         <div class="body" data-act="edit">
-          <div class="hero-row"><span class="desc"><span class="cat">${c[1]}</span> ${c[2]}</span><span class="small"><b>${fmt(t.gastado)}</b> de ${fmt(t.tope)}</span></div>
+          <div class="hero-row"><span class="desc"><span class="cat">${ic(c[1], 15)}</span>${c[2]}</span><span class="small"><b>${fmt(t.gastado)}</b> de ${fmt(t.tope)}</span></div>
           <div class="progress tope-bar ${n}" aria-hidden="true"><div style="width:${wG}%"></div><div class="tenue" style="width:${wC}%"></div></div>
           <div class="meta"><span class="${n === "pos" ? "" : n}">${t.queda < 0 ? `Te pasaste ${fmt(-t.queda)}` : `Te quedan ${fmt(t.queda)}`}</span>${ritmo}</div>
         </div>
-        <button class="chip" type="button" data-act="add" aria-label="Anotar gasto de ${c[2]}">+</button>
+        <button class="chip" type="button" data-act="add" aria-label="Anotar gasto de ${c[2]}">${ic("plus", 16)}</button>
       </li>`;
     }).join("");
     $("#noTopes").classList.toggle("hidden", topes.length > 0);
@@ -656,7 +660,7 @@
     $("#deudaSummary").innerHTML = ds.length ? `
       <div class="stat"><span class="label">Deuda total</span><strong>${fmt(total)}</strong></div>
       <div class="stat"><span class="label">Uso del crédito</span><strong class="${usoCls(usoTotal)}">${usoTotal == null ? "—" : usoTotal.toFixed(0) + "%"}</strong>
-        ${usoTotal != null ? `<span class="muted small">${usoTotal > 30 ? "⚠️ ideal: menos de 30%" : "✓ por debajo de 30%"}</span>` : ""}</div>` : "";
+        ${usoTotal != null ? `<span class="muted small">${usoTotal > 30 ? `${icOjo()} ideal: menos de 30%` : `${icOk()} por debajo de 30%`}</span>` : ""}</div>` : "";
 
     const pName = (id) => byId("periodos", id)?.nombre ?? "";
     $("#deudaList").innerHTML = ds.map((d) => {
@@ -686,12 +690,12 @@
         </div>
         ${uso != null ? `
         <div class="uso">
-          <div class="hero-row small"><span>Uso del crédito <b class="${usoCls(uso)}">${uso.toFixed(0)}%</b>${uso > 30 ? " ⚠️" : ""}</span><span class="muted">Disponible ${fmt(+d.limite - saldo)} de ${fmt(+d.limite)}</span></div>
+          <div class="hero-row small"><span>Uso del crédito <b class="${usoCls(uso)}">${uso.toFixed(0)}%</b>${uso > 30 ? " " + icOjo() : ""}</span><span class="muted">Disponible ${fmt(+d.limite - saldo)} de ${fmt(+d.limite)}</span></div>
           <div class="progress uso-bar"><div class="${usoCls(uso)}" style="width:${Math.min(100, uso)}%"></div><span class="mark30" title="30%"></span></div>
         </div>` : ""}
         <div class="deuda-meta">
           ${fechas.map((f) => `<span>${f}</span>`).join("")}
-          ${meta != null ? `<span>Meta: ${fmt(meta)} ${saldo <= meta ? "✓" : `(faltan ${fmt(saldo - meta)})`}</span>` : ""}
+          ${meta != null ? `<span>Meta: ${fmt(meta)} ${saldo <= meta ? icOk() : `(faltan ${fmt(saldo - meta)})`}</span>` : ""}
           ${+d.interes_pct ? `<span>Interés ${+d.interes_pct}% ${d.interes_frec === "quincenal" ? "quincenal" : "mensual"}</span>` : ""}
         </div>
         ${pct != null ? `<div class="progress meta"><div style="width:${pct}%"></div></div>` : ""}
@@ -702,9 +706,9 @@
           <button class="btn sm" type="button" data-act="cargo">± Cargo</button>
           <button class="btn sm ghost" type="button" data-act="edit">Editar</button>
         </div>
-        ${saldo > 0 ? `<details class="plan" data-deuda="${d.id}" ${deudasAbiertas.has(d.id) ? "open" : ""}><summary>📅 Plan de pagos y escenarios</summary><div class="plan-body">${planDeudaHTML(d, escenariosDeuda(d))}</div></details>` : ""}
+        ${saldo > 0 ? `<details class="plan" data-deuda="${d.id}" ${deudasAbiertas.has(d.id) ? "open" : ""}><summary>${ic("calendar-days", 16)}Plan de pagos y escenarios</summary><div class="plan-body">${planDeudaHTML(d, escenariosDeuda(d))}</div></details>` : ""}
         ${movs.length ? `<details><summary>Movimientos (${movs.length})</summary><div class="movs">
-          ${movs.map((m) => `<div><span>${esc(m.label)}</span><span class="mov-amt"><span class="${m.m < 0 ? "pos" : "neg"}">${m.m < 0 ? "−" : "+"}${fmt(Math.abs(m.m))}</span>${m.cargoId ? `<button class="mov-del" type="button" data-act="del-cargo" data-cargo="${m.cargoId}" title="Eliminar cargo" aria-label="Eliminar cargo">✕</button>` : ""}</span></div>`).join("")}
+          ${movs.map((m) => `<div><span>${esc(m.label)}</span><span class="mov-amt"><span class="${m.m < 0 ? "pos" : "neg"}">${m.m < 0 ? "−" : "+"}${fmt(Math.abs(m.m))}</span>${m.cargoId ? `<button class="mov-del" type="button" data-act="del-cargo" data-cargo="${m.cargoId}" title="Eliminar cargo" aria-label="Eliminar cargo">${ic("x", 14)}</button>` : ""}</span></div>`).join("")}
         </div></details>` : ""}
       </div>`;
     }).join("");
@@ -732,7 +736,7 @@
       <div class="card deuda prestamo" data-id="${pr.id}">
         <div class="deuda-top">
           <h2>${esc(pr.nombre)}</h2>
-          <span class="deuda-saldo ${saldo <= 0 ? "pos" : ""}">${saldo <= 0 ? "Al día ✓" : fmt(saldo)}</span>
+          <span class="deuda-saldo ${saldo <= 0 ? "pos" : ""}">${saldo <= 0 ? "Al día" : fmt(saldo)}</span>
         </div>
         <div class="deuda-meta">
           ${pr.nota ? `<span>${esc(pr.nota)}</span>` : ""}
@@ -742,12 +746,12 @@
         </div>
         <div class="deuda-actions">
           <button class="btn sm" type="button" data-act="presto">+ Le presté</button>
-          <button class="btn sm" type="button" data-act="devolvio">✓ Me devolvió</button>
+          <button class="btn sm" type="button" data-act="devolvio">${ic("check", 16)}Me devolvió</button>
           <button class="btn sm ghost" type="button" data-act="edit">Editar</button>
           <button class="btn sm danger" type="button" data-act="delete">Eliminar</button>
         </div>
         ${movs.length ? `<details><summary>Movimientos (${movs.length})</summary><div class="movs">
-          ${movs.map((x) => `<div><span>${esc(x.label)}</span><span class="mov-amt"><span class="${x.m < 0 ? "pos" : ""}">${x.m < 0 ? "−" : "+"}${fmt(Math.abs(x.m))}</span>${x.movId ? `<button class="mov-del" type="button" data-act="del-mov" data-mov="${x.movId}" title="Eliminar movimiento" aria-label="Eliminar movimiento">✕</button>` : ""}</span></div>`).join("")}
+          ${movs.map((x) => `<div><span>${esc(x.label)}</span><span class="mov-amt"><span class="${x.m < 0 ? "pos" : ""}">${x.m < 0 ? "−" : "+"}${fmt(Math.abs(x.m))}</span>${x.movId ? `<button class="mov-del" type="button" data-act="del-mov" data-mov="${x.movId}" title="Eliminar movimiento" aria-label="Eliminar movimiento">${ic("x", 14)}</button>` : ""}</span></div>`).join("")}
         </div></details>` : ""}
       </div>`;
     }).join("");
@@ -811,7 +815,7 @@
 
     const av = simular(activas, pago, "avalancha");
     const bn = simular(activas, pago, "bola");
-    if (!av.ok && !bn.ok) { out.innerHTML = `<p class="neg">⚠️ Con ${fmt(pago)} por quincena la deuda no baja: el interés es mayor o igual al pago.</p>`; return; }
+    if (!av.ok && !bn.ok) { out.innerHTML = `<p class="neg">${ic("triangle-alert", 16)} Con ${fmt(pago)} por quincena la deuda no baja: el interés es mayor o igual al pago.</p>`; return; }
 
     const card = (key, title, sub, r, other) => {
       const better = r.ok && other.ok && r.interes < other.interes - 0.5;
@@ -823,7 +827,7 @@
         <strong>${r.quincenas} quincenas</strong>
         <span class="small">Libre ≈ ${monthYear(fechaEn(r.quincenas))}</span>
         <span class="small">Interés total: ${fmt(r.interes)}</span>
-        ${better ? `<span class="small pos">✓ Ahorras ${fmt(other.interes - r.interes)}</span>` : ""}` : `<span class="neg small">No termina de pagarse</span>`}
+        ${better ? `<span class="small pos">${ic("check", 14)} Ahorras ${fmt(other.interes - r.interes)}</span>` : ""}` : `<span class="neg small">No termina de pagarse</span>`}
       </button>`;
     };
     const sel = simStrategy === "avalancha" ? av : bn;
@@ -1044,7 +1048,7 @@
         di > 0.5 ? (v.malo ? `ahorras ${fmt(di)}` : `${fmt(di)} más de rendimiento`)
         : di < -0.5 ? (v.malo ? `${fmt(-di)} más de ${e.r.cargos ? "interés y cargos" : "interés"}` : `${fmt(-di)} menos de rendimiento`) : ""].filter(Boolean).join(" · ");
       const bien = di > 0.5 || dq > 0;
-      return t ? `<span class="small ${bien ? "pos" : "warn"}">${bien ? "✓" : "⚠️"} ${t}</span>` : "";
+      return t ? `<span class="small ${bien ? "pos" : "warn"}">${bien ? icOk() : icOjo()} ${t}</span>` : "";
     };
     const card = (e) => `
       <button type="button" class="sim-opt ${e === sel ? "sel" : ""}" data-act="esc" data-esc="${e.key}" aria-pressed="${e === sel}">
@@ -1056,15 +1060,15 @@
         : `<span class="neg small">${v.noOk}</span>`}
       </button>`;
     const patNota = pat.mitad
-      ? `🔁 ${v.Verbo} <b>una vez al mes</b>, en la quincena del ${pat.mitad === 1 ? "15" : "30"}${pat.fuente === "fijo" ? ` (tu ${v.abono} fijo está marcado “cada mes”)` : " (como en tus últimas quincenas)"}.${v.malo ? " El interés de la otra quincena se suma al siguiente abono." : ""}`
-      : pat.fuente === "fijo" ? `🔁 ${v.Verbo} <b>cada quincena</b> (tu ${v.abono} fijo está marcado “cada quincena”).`
-      : pat.fuente === "historial" ? `🔁 ${v.Verbo} <b>cada quincena</b>, como en tus últimas quincenas.` : "";
+      ? `${ic("repeat", 14)} ${v.Verbo} <b>una vez al mes</b>, en la quincena del ${pat.mitad === 1 ? "15" : "30"}${pat.fuente === "fijo" ? ` (tu ${v.abono} fijo está marcado “cada mes”)` : " (como en tus últimas quincenas)"}.${v.malo ? " El interés de la otra quincena se suma al siguiente abono." : ""}`
+      : pat.fuente === "fijo" ? `${ic("repeat", 14)} ${v.Verbo} <b>cada quincena</b> (tu ${v.abono} fijo está marcado “cada quincena”).`
+      : pat.fuente === "historial" ? `${ic("repeat", 14)} ${v.Verbo} <b>cada quincena</b>, como en tus últimas quincenas.` : "";
     const r = sel.r;
     const MAXF = 120;
     const ult = r.filas.length - 1;
     return `
       ${patNota ? `<p class="small plan-nota">${patNota}</p>` : ""}
-      ${regs.length ? `<p class="small plan-nota">📝 Se ${regs.length === 1 ? `usa el <b>${v.abono}</b>` : `usan los <b>${regs.length} ${v.abono}s</b>`} que ya pusiste en tus quincenas (${fmt(sum(regs, (f) => f.pago))}). Cada escenario dice cuánto ${v.pagar} <b>en los ${v.abono}s siguientes</b>.</p>` : ""}
+      ${regs.length ? `<p class="small plan-nota">${ic("notebook-pen", 14)} Se ${regs.length === 1 ? `usa el <b>${v.abono}</b>` : `usan los <b>${regs.length} ${v.abono}s</b>`} que ya pusiste en tus quincenas (${fmt(sum(regs, (f) => f.pago))}). Cada escenario dice cuánto ${v.pagar} <b>en los ${v.abono}s siguientes</b>.</p>` : ""}
       <div class="esc-grid">${escs.map(card).join("")}</div>
       ${sel.key !== "plan" || !conPlan ? `<button type="button" class="btn sm primary" data-act="usar-plan" data-pago="${sel.pago}">Usar ${fmt(sel.pago)} ${cadaTxt(pat)} como mi plan</button>` : ""}
       ${v.chart && r.serie?.length > 1 ? `<div class="chart"></div>` : ""}
@@ -1073,18 +1077,18 @@
         <table>
           <thead><tr><th>Quincena</th><th>${v.Abono}</th><th>${v.col ?? v.interes}</th><th>${v.saldo}</th></tr></thead>
           <tbody>${r.filas.slice(0, MAXF).map((f, i) => `
-            <tr class="${r.ok && i === ult ? "fin" : ""}"><td>${longDate(f.fecha)}${f.reg ? ` <span title="Monto puesto en tu quincena">📝</span>` : ""}</td><td>${!f.pago ? "—" : f.reg ? `<b>${fmt(f.pago)}</b>` : fmt(f.pago)}</td><td class="muted">${f.interes ? fmt(f.interes) : "—"}</td><td>${r.ok && i === ult ? `<b class='pos'>${v.malo ? "$0" : fmt(f.saldo)} ✓</b>` : fmt(f.saldo)}</td></tr>`).join("")}
+            <tr class="${r.ok && i === ult ? "fin" : ""}"><td>${longDate(f.fecha)}${f.reg ? ` <span title="Monto puesto en tu quincena" aria-label="Monto puesto en tu quincena">${ic("notebook-pen", 13)}</span>` : ""}</td><td>${!f.pago ? "—" : f.reg ? `<b>${fmt(f.pago)}</b>` : fmt(f.pago)}</td><td class="muted">${f.interes ? fmt(f.interes) : "—"}</td><td>${r.ok && i === ult ? `<b class='pos'>${v.malo ? "$0" : fmt(f.saldo)} ${icOk()}</b>` : fmt(f.saldo)}</td></tr>`).join("")}
           </tbody>
         </table>
         ${r.filas.length > MAXF ? `<p class="muted small">… y ${abonosTxt(v, r.filas.length - MAXF)} más.</p>` : ""}
       </div>
-      ${regs.length ? `<p class="muted small">📝 = monto que pusiste en esa quincena. Las demás usan ${fmt(sel.pago)}.</p>` : ""}
+      ${regs.length ? `<p class="muted small">${ic("notebook-pen", 13)} = monto que pusiste en esa quincena. Las demás usan ${fmt(sel.pago)}.</p>` : ""}
       ${r.ok ? `<p class="small">${v.total(r)}</p>` : ""}` : ""}`;
   }
 
   // Avisa qué no se suma en el plan porque ya lo aplicaste con los botones
   const omitidosHTML = (r) => (r?.omitidos ?? []).map((o) =>
-    `<p class="small plan-nota">✓ ${o.que[0].toUpperCase() + o.que.slice(1)} de la quincena del ${longDate(o.fecha)} ya está en el saldo (lo aplicaste el ${longDate(o.el)}), así que no se suma otra vez.</p>`).join("");
+    `<p class="small plan-nota">${icOk()} ${o.que[0].toUpperCase() + o.que.slice(1)} de la quincena del ${longDate(o.fecha)} ya está en el saldo (lo aplicaste el ${longDate(o.el)}), así que no se suma otra vez.</p>`).join("");
   const planDeudaHTML = (d, escs) => omitidosHTML(escs[0]?.r) +
     planHTML(+d.cargo_mensual ? { ...VOC.deuda, col: "Interés y cargos" } : VOC.deuda, d.id, escs, patronDeuda(d), calendarioDeuda(d).reg.filter((f) => f.pago != null), ritmoDeuda(d).fuente === "plan");
 
@@ -1102,8 +1106,8 @@
         : (regs.length ? `${regs.length === 1 ? "Con tu abono ya puesto" : `Con tus ${regs.length} abonos ya puestos`} (${fmt(sum(regs, (f) => f.pago))}) y luego ` : "Pagando ") +
           `${fmt(ritmo.monto)}${cadaCorto(pat)}${ritmo.fuente === "promedio" ? " (promedio)" : ""}`;
       lines.push(r.ok
-        ? `${como} terminas en <b>${monthYear(parseISO(r.fin))}</b> · ${abonoTxt(r.abonos)}${r.interes > 0 ? ` · interés ${fmt(r.interes)}` : ""}${r.cargos > 0 ? ` · cargos ${fmt(r.cargos)}` : ""}${tarde ? " <b class='warn'>⚠️ después de tu fecha</b>" : ""}`
-        : `<span class="neg">⚠️ ${ritmo.monto > 0 ? `Con ${fmt(ritmo.monto)}${cadaCorto(pat)} no se termina de pagar: el interés${+d.cargo_mensual ? " y los cargos son mayores o iguales" : " es mayor o igual"} al pago` : "Define un pago planeado para los abonos siguientes"}</span>`);
+        ? `${como} terminas en <b>${monthYear(parseISO(r.fin))}</b> · ${abonoTxt(r.abonos)}${r.interes > 0 ? ` · interés ${fmt(r.interes)}` : ""}${r.cargos > 0 ? ` · cargos ${fmt(r.cargos)}` : ""}${tarde ? ` <b class='warn'>${icOjo()} después de tu fecha</b>` : ""}`
+        : `<span class="neg">${ic("triangle-alert", 14)} ${ritmo.monto > 0 ? `Con ${fmt(ritmo.monto)}${cadaCorto(pat)} no se termina de pagar: el interés${+d.cargo_mensual ? " y los cargos son mayores o iguales" : " es mayor o igual"} al pago` : "Define un pago planeado para los abonos siguientes"}</span>`);
     }
     if (d.fecha_meta) {
       const pf = pagoParaFecha(d);
@@ -1112,7 +1116,7 @@
         : pf.error === "registrado"
         ? `<span class="warn">Con los abonos que ya pusiste no alcanzas a terminar el ${longDate(d.fecha_meta)}: sube los montos de esas quincenas</span>`
         : pf.pago === 0
-        ? `Con los abonos que ya pusiste terminas antes del ${longDate(d.fecha_meta)} ✓`
+        ? `Con los abonos que ya pusiste terminas antes del ${longDate(d.fecha_meta)} ${icOk()}`
         : `Para terminar el ${longDate(d.fecha_meta)}: paga <b>${fmt(pf.pago)}</b> ${cadaTxt(pat)}${regs.length ? " después de lo ya puesto" : ""} (${abonoTxt(pf.abonos)} en total)`);
     }
     return lines;
@@ -1192,7 +1196,7 @@
         : (regs.length ? `${regs.length === 1 ? "Con tu aporte ya puesto" : `Con tus ${regs.length} aportes ya puestos`} (${fmt(sum(regs, (f) => f.pago))}) y luego ` : "Aportando ") +
           `${fmt(ritmo.monto)}${cadaCorto(pat)}${ritmo.fuente === "promedio" ? " (promedio)" : ""}`;
       lines.push(r.ok
-        ? `${como} llegas en <b>${monthYear(parseISO(r.fin))}</b> · ${abonosTxt(VOC.meta, r.abonos)}${r.interes > 0 ? ` · rendimiento ${fmt(r.interes)}` : ""}${tarde ? " <b class='warn'>⚠️ después de tu fecha</b>" : ""}`
+        ? `${como} llegas en <b>${monthYear(parseISO(r.fin))}</b> · ${abonosTxt(VOC.meta, r.abonos)}${r.interes > 0 ? ` · rendimiento ${fmt(r.interes)}` : ""}${tarde ? ` <b class='warn'>${icOjo()} después de tu fecha</b>` : ""}`
         : `<span class="warn">${ritmo.monto > 0 ? `Con ${fmt(ritmo.monto)}${cadaCorto(pat)} no llegas a la meta` : "Define un aporte planeado para las quincenas siguientes"}</span>`);
     } else lines.push(`<span class="muted">Aún no hay aportes: define un aporte planeado o vincula un gasto.</span>`);
     if (m.fecha_meta) {
@@ -1202,7 +1206,7 @@
         : pf.error === "registrado"
         ? `<span class="warn">No hay quincenas para aportar antes del ${longDate(m.fecha_meta)}</span>`
         : pf.pago === 0
-        ? `${regs.length ? "Con lo que ya pusiste" : "Solo con el rendimiento"} llegas antes del ${longDate(m.fecha_meta)} ✓`
+        ? `${regs.length ? "Con lo que ya pusiste" : "Solo con el rendimiento"} llegas antes del ${longDate(m.fecha_meta)} ${icOk()}`
         : `Para el ${longDate(m.fecha_meta)}: aparta <b>${fmt(pf.pago)}</b> ${cadaTxt(pat)}${regs.length ? " después de lo ya puesto" : ""} (${abonosTxt(VOC.meta, pf.abonos)})`);
     }
     return lines;
@@ -1211,19 +1215,19 @@
   // ---------- Lista de compras de una meta ----------
   // Lo que falta comprar forma el objetivo de la meta; al marcar algo como comprado,
   // su costo sale del ahorro de la meta como un retiro (y el objetivo baja en lo estimado).
-  // [clave, ícono, nombre, etiqueta del dato extra, etiqueta de la fecha]
+  // [clave, icono Lucide, nombre, etiqueta del dato extra, etiqueta de la fecha]
   const ITEM_CATS = [
-    ["regalos", "🎁", "Regalos", "Para quién", null],
-    ["celebraciones", "🎉", "Celebraciones", "Evento", "Fecha del evento"],
-    ["viajes", "✈️", "Viajes", "Destino", null],
-    ["hogar", "🏠", "Hogar", "Tienda", null],
-    ["tecnologia", "💻", "Tecnología", "Tienda", null],
-    ["escuela", "🎓", "Escuela", "Para quién", null],
-    ["salud", "🩺", "Salud", "Para quién", null],
-    ["auto", "🚗", "Auto", null, null],
-    ["anuales", "📆", "Pagos anuales", null, "Fecha de pago"],
-    ["ropa", "👕", "Ropa y personal", "Para quién", null],
-    ["otros", "📦", "Otros", null, null],
+    ["regalos", "gift", "Regalos", "Para quién", null],
+    ["celebraciones", "party-popper", "Celebraciones", "Evento", "Fecha del evento"],
+    ["viajes", "plane", "Viajes", "Destino", null],
+    ["hogar", "house", "Hogar", "Tienda", null],
+    ["tecnologia", "laptop", "Tecnología", "Tienda", null],
+    ["escuela", "graduation-cap", "Escuela", "Para quién", null],
+    ["salud", "stethoscope", "Salud", "Para quién", null],
+    ["auto", "car", "Auto", null, null],
+    ["anuales", "calendar-clock", "Pagos anuales", null, "Fecha de pago"],
+    ["ropa", "shirt", "Ropa y personal", "Para quién", null],
+    ["otros", "package", "Otros", null, null],
   ];
   const itemCat = (k) => ITEM_CATS.find((c) => c[0] === k) ?? ITEM_CATS.at(-1);
   const itemsDe = (m) => S.metaItems.filter((i) => i.meta_id === m.id).sort((a, b) => a.orden - b.orden);
@@ -1267,7 +1271,7 @@
         <div class="item ${i.comprado ? "done" : ""}" data-item="${i.id}">
           <input type="checkbox" data-act="item-toggle" ${i.comprado ? "checked" : ""} aria-label="Comprado: ${esc(i.nombre)}">
           <button type="button" class="item-main" data-act="item-edit"><span class="item-nombre">${esc(i.nombre)}</span>${sub ? `<span class="muted small">${sub}</span>` : ""}</button>
-          ${i.nota && /^https?:\/\//i.test(i.nota) ? `<a class="item-link" href="${esc(i.nota)}" target="_blank" rel="noopener" title="Abrir enlace" aria-label="Abrir enlace">🔗</a>` : ""}
+          ${i.nota && /^https?:\/\//i.test(i.nota) ? `<a class="item-link" href="${esc(i.nota)}" target="_blank" rel="noopener" title="Abrir enlace" aria-label="Abrir enlace">${ic("external-link", 16)}</a>` : ""}
           <span class="item-costo">${fmt(real)}${i.comprado && Math.abs(real - +i.costo_est) >= 0.01 ? `<s class="muted">${fmt(+i.costo_est)}</s>` : ""}</span>
         </div>`;
     };
@@ -1280,11 +1284,11 @@
     return `
       ${items.length ? `<div class="lista-res">
         <span>Estimado <b>${fmt(est)}</b></span><span>Gastado <b>${fmt(gastado)}</b></span><span>Falta comprar <b>${fmt(objetivoLista(m))}</b></span>
-        ${comprados.length && Math.abs(dif) >= 0.5 ? `<span class="${dif > 0 ? "warn" : "pos"}">${dif > 0 ? `⚠️ Te pasaste ${fmt(dif)} de lo estimado` : `✓ ${fmt(-dif)} menos de lo estimado`}</span>` : ""}
+        ${comprados.length && Math.abs(dif) >= 0.5 ? `<span class="${dif > 0 ? "warn" : "pos"}">${dif > 0 ? `${icOjo()} Te pasaste ${fmt(dif)} de lo estimado` : `${icOk()} ${fmt(-dif)} menos de lo estimado`}</span>` : ""}
       </div>
       ${grupos.map(({ c, its }) => `
         <div class="lista-grupo">
-          <div class="lista-cat"><span>${c[1]} ${c[2]}</span><span class="muted">${fmt(sum(its, costoItem))}</span></div>
+          <div class="lista-cat"><span>${ic(c[1], 16)}${c[2]}</span><span class="muted">${fmt(sum(its, costoItem))}</span></div>
           ${c[3] === "Para quién" ? porPersona(its) : ""}
           ${its.map(row).join("")}
         </div>`).join("")}
@@ -1321,14 +1325,14 @@
     const opc = [3, 6].map((n) => ({ n, monto: round2(base.monto * n) }));
     const cubre = fm ? saldoMeta(fm) / base.monto : null;
     card.innerHTML = `
-      <div class="fondo-head"><span aria-hidden="true">🛟</span><h2>Fondo de emergencia sugerido</h2></div>
+      <div class="fondo-head">${ic("life-buoy", 20)}<h2>Fondo de emergencia sugerido</h2></div>
       <p class="small">Tus gastos ${base.fuente === "fijos" ? "fijos" : "promedio"} suman ≈ <b>${fmt(base.monto)}</b> al mes${base.fuente === "promedio" ? ` <span class="muted">(marca tus gastos como fijos para un cálculo más exacto)</span>` : ""}. Lo recomendado es tener de 3 a 6 meses guardados.</p>
       ${fm ? `<p class="small">Tu meta <b>${esc(fm.nombre)}</b> cubre <b class="${cubre >= 3 ? "pos" : "warn"}">${cubre.toFixed(1)} meses</b> de gastos.</p>` : ""}
       <div class="fondo-opts">${opc.map((o) => {
         const sel = fm && Math.abs(+fm.objetivo - o.monto) < 1;
         return `<button type="button" class="sim-opt ${sel ? "sel" : ""}" data-fondo="${o.monto}" aria-pressed="${!!sel}">
           <span class="muted small">${o.n} meses</span><strong>${fmt(o.monto)}</strong>
-          <span class="small">${sel ? "✓ Es tu objetivo" : fm ? "Usar como objetivo" : "Crear meta"}</span></button>`;
+          <span class="small">${sel ? `${ic("check", 14)} Es tu objetivo` : fm ? "Usar como objetivo" : "Crear meta"}</span></button>`;
       }).join("")}</div>`;
   }
   $("#fondoCard").addEventListener("click", (e) => {
@@ -1380,7 +1384,7 @@
         <div class="progress meta"><div style="width:${pct}%"></div></div>
         <div class="deuda-meta">
           <span>${pct.toFixed(0)}% de ${fmt(total)}</span>
-          ${vacia ? "" : `<span>${falta > 0 ? `Faltan ${fmt(falta)}` : `<b class='pos'>${items.length ? "¡Lista cubierta! 🎉" : "¡Meta lograda! 🎉"}</b>`}</span>`}
+          ${vacia ? "" : `<span>${falta > 0 ? `Faltan ${fmt(falta)}` : `<b class='pos'>${ic("party-popper", 14)} ${items.length ? "¡Lista cubierta!" : "¡Meta lograda!"}</b>`}</span>`}
           ${+m.aporte_quincenal > 0 ? `<span>Aporte ${fmt(+m.aporte_quincenal)}${cadaCorto(patronMeta(m))}</span>` : ""}
           ${rend ? `<span>Rendimiento ${rend}% mensual</span>` : ""}
         </div>
@@ -1390,10 +1394,10 @@
           <button class="btn sm" type="button" data-act="mov">± Aporte / retiro</button>
           <button class="btn sm ghost" type="button" data-act="edit">Editar</button>
         </div>
-        <details class="lista" data-lista="${m.id}" ${listasAbiertas.has(m.id) || vacia ? "open" : ""}><summary>🛍️ Lista de compras${items.length ? ` (${items.filter((i) => !i.comprado).length} por comprar)` : ""}</summary><div class="lista-body">${listaHTML(m, items)}</div></details>
-        ${falta > 0 ? `<details class="plan" data-meta="${m.id}" ${metasAbiertas.has(m.id) ? "open" : ""}><summary>📅 Plan de aportes y escenarios</summary><div class="plan-body">${planMetaHTML(m, escenariosMeta(m))}</div></details>` : ""}
+        <details class="lista" data-lista="${m.id}" ${listasAbiertas.has(m.id) || vacia ? "open" : ""}><summary>${ic("shopping-bag", 16)}Lista de compras${items.length ? ` (${items.filter((i) => !i.comprado).length} por comprar)` : ""}</summary><div class="lista-body">${listaHTML(m, items)}</div></details>
+        ${falta > 0 ? `<details class="plan" data-meta="${m.id}" ${metasAbiertas.has(m.id) ? "open" : ""}><summary>${ic("calendar-days", 16)}Plan de aportes y escenarios</summary><div class="plan-body">${planMetaHTML(m, escenariosMeta(m))}</div></details>` : ""}
         ${movs.length ? `<details><summary>Movimientos (${movs.length})</summary><div class="movs">
-          ${movs.map((x) => `<div><span>${esc(x.label)}</span><span class="mov-amt"><span class="${x.m < 0 ? "neg" : "pos"}">${x.m < 0 ? "−" : "+"}${fmt(Math.abs(x.m))}</span>${x.movId ? `<button class="mov-del" type="button" data-act="del-mov" data-mov="${x.movId}" title="Eliminar movimiento" aria-label="Eliminar movimiento">✕</button>` : ""}</span></div>`).join("")}
+          ${movs.map((x) => `<div><span>${esc(x.label)}</span><span class="mov-amt"><span class="${x.m < 0 ? "neg" : "pos"}">${x.m < 0 ? "−" : "+"}${fmt(Math.abs(x.m))}</span>${x.movId ? `<button class="mov-del" type="button" data-act="del-mov" data-mov="${x.movId}" title="Eliminar movimiento" aria-label="Eliminar movimiento">${ic("x", 14)}</button>` : ""}</span></div>`).join("")}
         </div></details>` : ""}
       </div>`;
     }).join("");
@@ -1544,7 +1548,7 @@
     const max = Math.max(...items.map((x) => x.value));
     el.innerHTML = `<div class="hbars">${items.map((x) => `
       <div class="hbar" data-tip="${esc(x.label)}: ${fmt(x.value)} (${((x.value / total) * 100).toFixed(0)}%)">
-        <span class="hb-label">${x.icon} ${esc(x.label)}</span>
+        <span class="hb-label">${ic(x.icon, 15)}${esc(x.label)}</span>
         <span class="hb-track"><span class="hb-fill" style="width:${(x.value / max) * 100}%"></span></span>
         <span class="hb-val">${fmt0(x.value)} <span class="muted">${((x.value / total) * 100).toFixed(0)}%</span></span>
       </div>`).join("")}</div>`;
@@ -1617,7 +1621,7 @@
           { name: "Usado", color: "--series-2", values: rows.map((x) => round2(sum(x.r.topes, (t) => t.usado))) },
         ],
         tipExtra: (i) => rows[i].r.topes.map((t) => { const c = catInfo(t.cat);
-          return `<div class="muted">${c[1]} ${c[2]} <b class="${t.queda < 0 ? "neg" : ""}">${fmt(t.usado)}</b> / ${fmt(t.tope)}</div>`; }).join(""),
+          return `<div class="muted">${ic(c[1], 14)} ${c[2]} <b class="${t.queda < 0 ? "neg" : ""}">${fmt(t.usado)}</b> / ${fmt(t.tope)}</div>`; }).join(""),
       });
     }
 
@@ -1626,13 +1630,13 @@
     const porCat = {};
     gs.forEach((g) => { const k = catInfo(g.categoria) ? g.categoria : "_"; porCat[k] = (porCat[k] || 0) + +g.monto; });
     hbarChart($("#chartCats"), Object.entries(porCat)
-      .map(([k, v]) => { const c = catInfo(k); return { label: c ? c[2] : "Sin categoría", icon: c ? c[1] : "❔", value: round2(v) }; })
+      .map(([k, v]) => { const c = catInfo(k); return { label: c ? c[2] : "Sin categoría", icon: c ? c[1] : "circle-help", value: round2(v) }; })
       .sort((a, b) => b.value - a.value));
 
     const sinCat = S.gastos.filter((g) => !catInfo(g.categoria) && guessCat(g.descripcion, g));
     const ab = $("#autoCatBtn");
     ab.classList.toggle("hidden", !sinCat.length);
-    ab.textContent = `🪄 Asignar categoría a ${sinCat.length} gasto(s) sin categoría`;
+    ab.innerHTML = ic("wand-sparkles", 16) + ` Asignar categoría a ${sinCat.length} gasto(s) sin categoría`;
 
     $("#historyList").innerHTML = [...rows].reverse().map(({ p, r }) => {
       const pct = r.ingresos > 0 ? Math.min(100, (r.pagado / r.ingresos) * 100) : 0;
@@ -1735,6 +1739,7 @@
     const a = e.target.closest("[data-action]");
     if (!a) return;
     menu.classList.add("hidden"); userMenu.classList.add("hidden");
+    if (a.dataset.action === "apariencia") window.abrirApariencia?.();
     if (a.dataset.action === "change-pass") openClave();
     if (a.dataset.action === "logout") cerrarSesion();
     if (a.dataset.action === "new-period") openPeriod();
@@ -1778,7 +1783,7 @@
   const gastoDialog = $("#gastoDialog");
   const gastoForm = $("#gastoForm");
   let editingGastoId = null;
-  gastoForm.categoria.innerHTML = `<option value="">— Sin categoría —</option>` + CATS.map(([k, i, l]) => `<option value="${k}">${i} ${l}</option>`).join("");
+  gastoForm.categoria.innerHTML = `<option value="">— Sin categoría —</option>` + CATS.map(([k, , l]) => `<option value="${k}">${l}</option>`).join("");
 
   // preset: valores para un gasto nuevo, p. ej. { categoria: "ocio", pagado: true } desde un tope
   function openGasto(g = null, preset = {}) {
@@ -1786,9 +1791,9 @@
     $("#gastoTitle").textContent = g ? "Editar gasto" : "Nuevo gasto";
     $("#gastoDelete").classList.toggle("hidden", !g);
     gastoForm.vinculo.innerHTML = `<option value="">— Ninguno —</option>` +
-      (S.deudas.length ? `<optgroup label="Abono a deuda">${S.deudas.map((d) => `<option value="d:${d.id}">💳 ${esc(d.nombre)}</option>`).join("")}</optgroup>` : "") +
-      (S.metas.length ? `<optgroup label="Aporte a meta">${S.metas.map((m) => `<option value="m:${m.id}">🐷 ${esc(m.nombre)}</option>`).join("")}</optgroup>` : "") +
-      (S.prestamos.length ? `<optgroup label="Préstamo a">${S.prestamos.map((x) => `<option value="p:${x.id}">🤝 ${esc(x.nombre)}</option>`).join("")}</optgroup>` : "");
+      (S.deudas.length ? `<optgroup label="Abono a deuda">${S.deudas.map((d) => `<option value="d:${d.id}">${esc(d.nombre)}</option>`).join("")}</optgroup>` : "") +
+      (S.metas.length ? `<optgroup label="Aporte a meta">${S.metas.map((m) => `<option value="m:${m.id}">${esc(m.nombre)}</option>`).join("")}</optgroup>` : "") +
+      (S.prestamos.length ? `<optgroup label="Préstamo a">${S.prestamos.map((x) => `<option value="p:${x.id}">${esc(x.nombre)}</option>`).join("")}</optgroup>` : "");
     gastoForm.descripcion.value = g?.descripcion ?? "";
     gastoForm.monto.value = g ? +g.monto : "";
     gastoForm.vence.value = g?.vence ?? "";
@@ -1878,7 +1883,7 @@
     $("#ingresoDelete").classList.toggle("hidden", !i);
     ingresoForm.descripcion.value = i?.descripcion ?? "";
     ingresoForm.monto.value = i ? +i.monto : "";
-    ingresoForm.prestamo_id.innerHTML = `<option value="">— No —</option>` + S.prestamos.map((x) => `<option value="${x.id}">🤝 ${esc(x.nombre)} (te debe ${fmt(saldoPrestamo(x))})</option>`).join("");
+    ingresoForm.prestamo_id.innerHTML = `<option value="">— No —</option>` + S.prestamos.map((x) => `<option value="${x.id}">${esc(x.nombre)} (te debe ${fmt(saldoPrestamo(x))})</option>`).join("");
     ingresoForm.prestamo_id.value = i?.prestamo_id ?? "";
     ingresoDialog.showModal();
   }
@@ -2232,7 +2237,7 @@
   const itemForm = $("#itemForm");
   let editingItem = null, itemMetaId = null;
   let lastItemCat = store.get("itemCat") || "regalos";
-  itemForm.categoria.innerHTML = ITEM_CATS.map(([k, icon, name]) => `<option value="${k}">${icon} ${name}</option>`).join("");
+  itemForm.categoria.innerHTML = ITEM_CATS.map(([k, , name]) => `<option value="${k}">${name}</option>`).join("");
 
   // El dato extra y la fecha cambian según la categoría
   function itemCampos() {

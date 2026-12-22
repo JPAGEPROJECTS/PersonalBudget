@@ -1,10 +1,12 @@
 // Service worker: guarda los archivos de la app para que abra sin conexión.
 // Los datos de Supabase no pasan por aquí; app.js los guarda en el dispositivo.
-const CACHE = "presupuesto-v17";   // súbelo en cada versión nueva (y el ?v= de index.html)
+// En el APK (Capacitor) no se registra: los archivos ya vienen dentro de la app.
+const CACHE = "quincy-v18";   // súbelo en cada versión nueva (y el ?v= de index.html)
 const ASSETS = [
-  "./", "./index.html", "./styles.css?v=17", "./app.js?v=17", "./config.js?v=17", "./manifest.webmanifest",
+  "./", "./index.html", "./styles.css?v=18", "./app.js?v=18", "./config.js?v=18",
+  "./iconos.js?v=18", "./apariencia.js?v=18", "./vendor/supabase.js?v=2.120.0", "./manifest.webmanifest",
+  "./fonts/inter-latin.woff2", "./fonts/atkinson-400-latin.woff2", "./fonts/atkinson-700-latin.woff2", "./fonts/literata-latin.woff2",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png",
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
 ];
 
 self.addEventListener("install", (e) => {
@@ -18,14 +20,19 @@ self.addEventListener("activate", (e) => {
 });
 
 // Red primero (con 3 s de espera máxima) y, si falla, la copia guardada.
+// Las fuentes y la librería de Supabase no cambian sin cambiar de nombre: van directo de la copia.
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== "GET" || url.hostname.endsWith("supabase.co") || url.hostname.endsWith("supabase.in")) return;
-  if (url.origin !== location.origin && url.hostname !== "cdn.jsdelivr.net") return;
+  if (req.method !== "GET" || url.origin !== location.origin) return;
 
+  const inmutable = url.pathname.includes("/fonts/") || url.pathname.includes("/vendor/");
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    if (inmutable) {
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+    }
     const net = fetch(req).then((res) => {
       if (res.ok) cache.put(req, res.clone());
       return res;

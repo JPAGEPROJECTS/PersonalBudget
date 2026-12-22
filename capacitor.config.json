@@ -1,0 +1,7 @@
+{
+  "appId": "com.quincy.app",
+  "appName": "Quincy",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "backgroundColor": "#f6f6f1" },
+  "server": { "androidScheme": "https" }
+}
